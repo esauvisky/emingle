@@ -9,6 +9,18 @@ from live_preview import ACCENT
 SELECT_HINT = "Drag a box around the area to capture  (Esc to cancel)"
 
 
+def _clamp_selection(x0, y0, x1, y1, screen_left, screen_top, screen_right, screen_bottom):
+    # A drag keeps reporting the pointer past the screen edge, but X11 refuses to grab outside the root window
+    left = max(screen_left, min(x0, x1))
+    top = max(screen_top, min(y0, y1))
+    right = min(screen_right, max(x0, x1))
+    bottom = min(screen_bottom, max(y0, y1))
+    # A click without a drag selects nothing, same as Esc
+    if right <= left or bottom <= top:
+        return {}
+    return {"left": left, "top": top, "width": right - left, "height": bottom - top}
+
+
 class RegionSelector:
     @staticmethod
     def select_region():
@@ -87,14 +99,12 @@ class RegionSelector:
                 event.Skip()
 
             def CaptureSelection(self):
-                left = min(self.start_pos.x, self.end_pos.x)
-                top = min(self.start_pos.y, self.end_pos.y)
-                width = abs(self.start_pos.x - self.end_pos.x)
-                height = abs(self.start_pos.y - self.end_pos.y)
-                selection['left'] = left
-                selection['top'] = top
-                selection['width'] = width
-                selection['height'] = height
+                screen = wx.Rect()
+                for d in range(wx.Display.GetCount()):
+                    screen.Union(wx.Display(d).GetGeometry())
+                start = self.ClientToScreen(self.start_pos)
+                end = self.ClientToScreen(self.end_pos)
+                selection.update(_clamp_selection(start.x, start.y, end.x, end.y, screen.x, screen.y, screen.GetRight() + 1, screen.GetBottom() + 1))
 
         app = wx.App(False, useBestVisual=True)
         frame = SelectionFrame()
@@ -134,10 +144,7 @@ class RegionSelector:
         def on_release(event):
             start_x, start_y = drag["start"]
             # Canvas coordinates are relative to the virtual screen origin; mss wants absolute ones
-            selection["left"] = left + min(start_x, event.x)
-            selection["top"] = top + min(start_y, event.y)
-            selection["width"] = abs(event.x - start_x)
-            selection["height"] = abs(event.y - start_y)
+            selection.update(_clamp_selection(left + start_x, top + start_y, left + event.x, top + event.y, left, top, left + width, top + height))
             root.destroy()
 
         canvas.bind("<ButtonPress-1>", on_press)
