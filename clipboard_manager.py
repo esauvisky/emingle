@@ -1,5 +1,6 @@
 
 from io import BytesIO
+import os
 import platform
 import shlex
 import shutil
@@ -53,11 +54,15 @@ class ClipboardManager:
                 # Use copyq to copy the image to the clipboard
                 bash_cmd = f"copyq copyImageToClipboard {temp_file_name}"
                 subprocess.run(shlex.split(bash_cmd), timeout=10)
+            # Wayland session: xclip only reaches XWayland's clipboard, so native apps may not see the image
+            elif "WAYLAND_DISPLAY" in os.environ and shutil.which("wl-copy") is not None:
+                with open(temp_file_name, "rb") as image_file:
+                    subprocess.run(["wl-copy", "--type", "image/png"], stdin=image_file, timeout=10)
             elif shutil.which("xclip") is not None:
                 bash_cmd = f"xclip -selection clipboard -t image/png -i {temp_file_name}"
                 subprocess.run(shlex.split(bash_cmd), timeout=10)
             else:
-                raise FileNotFoundError("copyq or xclip is not installed. Please install it using your package manager (e.g., sudo apt-get install copyq or sudo apt-get install xclip).")
+                raise FileNotFoundError("copyq, wl-copy or xclip is not installed. Please install one using your package manager (e.g., sudo apt-get install copyq, wl-clipboard or xclip).")
         except FileNotFoundError as e:
             logger.error(e)
         except Exception as e:

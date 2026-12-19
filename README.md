@@ -44,7 +44,7 @@ Push a `v*` tag (`git tag v1.0.0 && git push origin v1.0.0`). GitHub Actions bui
 
 - Python 3.7+
 - Working scroll wheel
-- Linux: `sudo apt-get install copyq`
+- Linux: one of `copyq`, `wl-clipboard` (Wayland) or `xclip` to copy the image to the clipboard
 
 ## Debug Mode
 
