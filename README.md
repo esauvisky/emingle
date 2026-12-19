@@ -4,7 +4,16 @@ Automatically stitches screenshots as you scroll. Because manually taking 47 scr
 
 ## Demo
 
-https://github.com/user-attachments/assets/b8f0b0d3-06f3-4bb7-9b8d-35dc314afa10
+<!-- demo video: paste the github.com/user-attachments/assets/... link here -->
+
+## Features
+
+- **Scroll however you like.** Up, down, fast flicks, Page Down, half-pixel smooth scrolling. Each frame is matched to the strip as it comes in, so there is no pausing between scrolls.
+- **Sticky headers and footers appear once.** Bars that stay stuck to the top or bottom of the capture area (navigation bars, chat input boxes, cookie banners) are ignored while matching and printed once at the top and bottom of the image instead of repeating every screen. Headers that hide while you scroll down and come back when you scroll up are handled too.
+- **Side panels are cropped out.** Columns that don't scroll with the page (sidebars, tables of contents, fixed side menus) are detected and cut from the image, leaving only the scrolling content. Tick "Keep side panels that don't scroll" to keep them.
+- **Busy pages.** Animated GIFs, autoplaying videos, images that load in late, floating buttons, and rows that look almost the same (spreadsheets, terminals, chat logs) don't throw off the match.
+- **Lost your place?** If you jump further than one screen, the marker turns red. Scroll back to it and capturing picks up again.
+- **Undo** the last part of the strip if something went wrong.
 
 ## Download
 
@@ -30,8 +39,6 @@ Push a `v*` tag (`git tag v1.0.0 && git push origin v1.0.0`). GitHub Actions bui
 2. Scroll, up or down, at your own pace. The image grows as you go, and the preview shows the whole strip, a close-up, and where your screen is inside it
 3. Press **Done** (or Escape)
 4. Image is copied to clipboard
-
-If the marker turns red you jumped further than one screen: scroll back to the marker and it picks up again. Side panels that don't scroll are left out of the image; tick "Keep side panels that don't scroll" to keep them.
 
 ## Requirements
 
