@@ -27,11 +27,11 @@ Push a `v*` tag (`git tag v1.0.0 && git push origin v1.0.0`). GitHub Actions bui
 ## Usage
 
 1. Select area to capture. Everything else gets dimmed while capturing (untick "Dim outside the capture area" to turn it off)
-2. Scroll normally, wait 0.5s between scrolls, or press **Auto Scroll** and keep your hands off the mouse
-3. When you reach the end, scroll once more, or press **Done** (or Escape). Auto Scroll stops by itself at the bottom
+2. Scroll, up or down, at your own pace. The image grows as you go, and the preview shows the whole strip, a close-up, and where your screen is inside it
+3. Press **Done** (or Escape)
 4. Image is copied to clipboard
 
-Green = good, red = scroll up a bit. Auto Scroll calibrates its step to about 40% of the area per screenshot and backs up on its own when a merge fails.
+If the marker turns red you jumped further than one screen: scroll back to the marker and it picks up again. Side panels that don't scroll are left out of the image; tick "Keep side panels that don't scroll" to keep them.
 
 ## Requirements
 

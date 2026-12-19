@@ -1,37 +1,25 @@
 from live_preview import (
     clamp_preview_zoom,
-    compute_semantic_regions,
-    describe_preview_region,
+    compute_fit_scale,
     next_preview_zoom,
 )
 
 
-def test_success_prefers_full_newest_footprint_not_only_appended_tail():
-    regions = compute_semantic_regions(
-        image_height=900,
-        latest_slice=(700, 900),
-        matched_region=(560, 900),
-        probe_region=(610, 634),
-        static_top=8,
-        static_bottom=6,
-    )
+def test_fit_scale_shrinks_monotonically_as_stitched_image_grows():
+    slot_w, slot_h = 320, 700
+    s1 = compute_fit_scale(1000, 800, slot_w, slot_h)
+    s2 = compute_fit_scale(1000, 2500, slot_w, slot_h)
+    s3 = compute_fit_scale(1000, 10000, slot_w, slot_h)
+    s4 = compute_fit_scale(1000, 30000, slot_w, slot_h)
 
-    assert regions["footprint"] == (560, 900)
-    assert regions["probe"] == (610, 634)
+    assert s1 > s2 > s3 > s4 > 0
+    # Whole height always fits in the preview slot (never snaps back at a 40% floor)
+    assert round(30000 * s4) == slot_h
+    assert round(1000 * s4) < 30
 
 
-def test_failed_candidate_uses_candidate_footprint_and_not_previous_success_slice():
-    regions = compute_semantic_regions(
-        image_height=900,
-        latest_slice=(700, 900),
-        matched_region=(520, 820),
-        probe_region=(610, 634),
-        static_top=8,
-        static_bottom=6,
-    )
-
-    assert regions["footprint"] == (520, 820)
-    assert regions["probe"] == (610, 634)
+def test_fit_scale_caps_at_max_scale_for_small_regions():
+    assert compute_fit_scale(200, 200, 400, 700, max_scale=1.0) == 1.0
 
 
 def test_zoom_is_clamped_to_sane_bounds():
@@ -42,25 +30,3 @@ def test_zoom_is_clamped_to_sane_bounds():
 def test_ctrl_wheel_steps_zoom_in_and_out():
     assert next_preview_zoom(1.0, wheel_rotation=120) > 1.0
     assert next_preview_zoom(1.0, wheel_rotation=-120) < 1.0
-
-
-def test_hover_returns_probe_label_inside_probe_band():
-    label = describe_preview_region(
-        pointer_y=620,
-        footprint=(560, 900),
-        probe=(610, 634),
-        static_top_band=(560, 568),
-        static_bottom_band=(894, 900),
-    )
-    assert label == "matched probe used for alignment"
-
-
-def test_hover_returns_history_outside_all_semantic_regions():
-    label = describe_preview_region(
-        pointer_y=200,
-        footprint=(560, 900),
-        probe=(610, 634),
-        static_top_band=(560, 568),
-        static_bottom_band=(894, 900),
-    )
-    assert label == "stitched history"
