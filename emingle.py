@@ -15,6 +15,7 @@ from clipboard_manager import ClipboardManager
 from image_merger import StreamingStitcher
 from listeners import KeyboardListener
 from live_preview import LivePreviewFrame
+from recording import FrameRecorder
 from region_selector import RegionSelector
 from utils import Config, setup_logging
 
@@ -74,7 +75,7 @@ def publish_status(preview_window, keyboard_listener, **updates):
     wx.CallAfter(preview_window.update_status, snapshot)
 
 
-def capture_loop(region, preview_window, keyboard_listener):
+def capture_loop(region, preview_window, keyboard_listener, recorder):
     global stitcher
 
     publish_status(
@@ -126,6 +127,9 @@ def capture_loop(region, preview_window, keyboard_listener):
                 )
 
             frame = _grab_frame(sct, region)
+            # --record is a mode of the run: without it there is no recorder
+            if recorder is not None:
+                recorder.add(frame)
 
             if stitcher is None:
                 with state_lock:
@@ -195,6 +199,9 @@ def capture_loop(region, preview_window, keyboard_listener):
             elapsed = time.perf_counter() - tick_start
             time.sleep(max(0.005, CAPTURE_INTERVAL - elapsed))
 
+    if recorder is not None:
+        recorder.close()
+
     final_image = None
     if keyboard_listener.exit_reason != "cancelled" and stitcher is not None:
         with state_lock:
@@ -238,6 +245,7 @@ def capture_loop(region, preview_window, keyboard_listener):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--debug", action="store_true")
+    parser.add_argument("--record", metavar="DIR", help="save every captured frame to a new directory DIR, to replay with recording.py")
     args = parser.parse_args()
     Config["DEBUG_MODE"] = args.debug
 
@@ -311,7 +319,7 @@ def main():
 
     worker_thread = threading.Thread(
         target=capture_loop,
-        args=(selection, preview, key_listener),
+        args=(selection, preview, key_listener, FrameRecorder(args.record) if args.record else None),
         daemon=True,
     )
     wx.CallAfter(worker_thread.start)

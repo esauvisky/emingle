@@ -42,3 +42,5 @@ If the marker turns red you jumped further than one screen: scroll back to the m
 ## Debug Mode
 
 `python emingle.py --debug` (or `emingle-debug.exe --debug` / `./emingle-linux --debug`) for when things inevitably break.
+
+`python emingle.py --record DIR` saves every captured frame into a new folder `DIR`. `python recording.py DIR` replays that session through the stitcher and writes `DIR/stitched.png`, so a capture that went wrong can be reproduced.
