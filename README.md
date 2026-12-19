@@ -4,7 +4,7 @@ Automatically stitches screenshots as you scroll. Because manually taking 47 scr
 
 ## Demo
 
-<!-- demo video: paste the github.com/user-attachments/assets/... link here -->
+https://github.com/user-attachments/assets/69c1abde-df27-4701-afae-4cd211f66bd1
 
 ## Features
 
