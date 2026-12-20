@@ -80,6 +80,7 @@ class LivePreviewFrame(wx.Frame):
         selection_region,
         undo_callback,
         cancel_callback,
+        save_callback,
         done_callback,
         veil_callback,
         settings,
@@ -114,6 +115,7 @@ class LivePreviewFrame(wx.Frame):
         self.selection_region = selection_region
         self.undo_callback = undo_callback
         self.cancel_callback = cancel_callback
+        self.save_callback = save_callback
         self.done_callback = done_callback
         self.veil_callback = veil_callback
         self.settings = settings
@@ -140,6 +142,11 @@ class LivePreviewFrame(wx.Frame):
         _style_key(self.cancel_button)
         self.cancel_button.Bind(wx.EVT_BUTTON, lambda evt: self.cancel_callback())
 
+        self.save_button = wx.lib.buttons.GenButton(self.panel, label="Save")
+        _style_key(self.save_button)
+        self.save_button.SetToolTip("Save the stitched image to a file, copy it and close")
+        self.save_button.Bind(wx.EVT_BUTTON, lambda evt: self.save_callback())
+
         self.done_button = wx.lib.buttons.GenButton(self.panel, label="Done")
         _style_key(self.done_button, KEY_GO)
         self.done_button.SetToolTip("Copy the stitched image and close (Esc)")
@@ -153,6 +160,7 @@ class LivePreviewFrame(wx.Frame):
         self._keys = [
             self.undo_button,
             self.cancel_button,
+            self.save_button,
             self.done_button,
             self.menu_button,
         ]
@@ -423,6 +431,7 @@ class LivePreviewFrame(wx.Frame):
 
         self.undo_button.Enable(accepting and can_undo)
         self.cancel_button.Enable(accepting)
+        self.save_button.Enable(accepting)
         self.done_button.Enable(accepting)
 
     def _format_status(self, status_info):

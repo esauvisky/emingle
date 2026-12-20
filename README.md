@@ -37,7 +37,7 @@ Push a `v*` tag (`git tag v1.0.0 && git push origin v1.0.0`). GitHub Actions bui
 
 1. Select area to capture. Everything else gets dimmed while capturing (untick "Dim outside the capture area" to turn it off)
 2. Scroll, up or down, at your own pace. The image grows as you go, and the preview shows the whole strip, a close-up, and where your screen is inside it
-3. Press **Done** (or Escape)
+3. Press **Done** (or Escape), or **Save** to also pick a file to save it to
 4. Image is copied to clipboard
 
 The options in the menu are remembered between runs.

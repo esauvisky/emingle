@@ -75,7 +75,37 @@ def publish_status(preview_window, keyboard_listener, **updates):
     wx.CallAfter(preview_window.update_status, snapshot)
 
 
-def capture_loop(region, preview_window, keyboard_listener, recorder):
+def _ask_save_path(preview_window, settings):
+    # The file dialog must run on the UI thread; the capture thread waits for the answer
+    answered = threading.Event()
+    answer = {}
+
+    def ask():
+        try:
+            start_dir = settings.Read("save_dir", wx.StandardPaths.Get().GetUserDir(wx.StandardPaths.Dir_Pictures))
+            name = time.strftime("emingle-%Y-%m-%d_%H-%M-%S.png")
+            with wx.FileDialog(
+                preview_window,
+                "Save stitched image",
+                defaultDir=start_dir,
+                defaultFile=name,
+                wildcard="PNG image (*.png)|*.png",
+                style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT,
+            ) as dialog:
+                answer["path"] = dialog.GetPath() if dialog.ShowModal() == wx.ID_OK else None
+        except BaseException as exc:
+            # Handed to the capture thread, which re-raises it and takes the app down with the trace
+            answer["error"] = exc
+        answered.set()
+
+    wx.CallAfter(ask)
+    answered.wait()
+    if "error" in answer:
+        raise answer["error"]
+    return answer["path"]
+
+
+def capture_loop(region, preview_window, keyboard_listener, recorder, settings):
     global stitcher
 
     publish_status(
@@ -213,13 +243,21 @@ def capture_loop(region, preview_window, keyboard_listener, recorder):
                 final_snapshot = None
 
     if final_image is not None:
-        logger.info(f"Copying {final_image.width}x{final_image.height} image to clipboard...")
         wx.CallAfter(preview_window.update_snapshot, final_snapshot)
+        result = "Copied stitched image to clipboard"
+        # Cancelling the dialog still copies, so the capture is never lost
+        if keyboard_listener.exit_reason == "save" and (path := _ask_save_path(preview_window, settings)):
+            final_image.save(path)
+            settings.Write("save_dir", os.path.dirname(path))
+            settings.Flush()
+            logger.info(f"Saved stitched image to {path}")
+            result = f"Saved to {path} and copied"
+        logger.info(f"Copying {final_image.width}x{final_image.height} image to clipboard...")
         publish_status(
             preview_window,
             keyboard_listener,
             capture_state="completed",
-            last_result="Copied stitched image to clipboard",
+            last_result=result,
             last_result_failed=False,
             failure_hint="",
             recommendation="Done",
@@ -296,6 +334,18 @@ def main():
             recommendation="Closing without copying the stitched image",
         )
 
+    def on_save():
+        key_listener.request_exit("save")
+        publish_status(
+            preview,
+            key_listener,
+            capture_state="finishing",
+            last_result="Finishing",
+            last_result_failed=False,
+            failure_hint="",
+            recommendation="Choose where to save the stitched image",
+        )
+
     def on_done():
         key_listener.request_exit("done")
         publish_status(
@@ -314,6 +364,7 @@ def main():
         selection_region=selection,
         undo_callback=on_undo,
         cancel_callback=on_cancel,
+        save_callback=on_save,
         done_callback=on_done,
         veil_callback=veil.Show,
         settings=settings,
@@ -321,7 +372,7 @@ def main():
 
     worker_thread = threading.Thread(
         target=capture_loop,
-        args=(selection, preview, key_listener, FrameRecorder(args.record) if args.record else None),
+        args=(selection, preview, key_listener, FrameRecorder(args.record) if args.record else None, settings),
         daemon=True,
     )
     wx.CallAfter(worker_thread.start)
