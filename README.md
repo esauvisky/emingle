@@ -40,6 +40,8 @@ Push a `v*` tag (`git tag v1.0.0 && git push origin v1.0.0`). GitHub Actions bui
 3. Press **Done** (or Escape)
 4. Image is copied to clipboard
 
+The options in the menu are remembered between runs.
+
 ## Requirements
 
 - Python 3.7+

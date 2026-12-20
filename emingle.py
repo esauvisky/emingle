@@ -264,6 +264,7 @@ def main():
     key_listener.start()
 
     app = wx.App(False)
+    settings = wx.Config("emingle")
     veil = selector.highlight_region(selection)
 
     def on_undo():
@@ -315,6 +316,7 @@ def main():
         cancel_callback=on_cancel,
         done_callback=on_done,
         veil_callback=veil.Show,
+        settings=settings,
     )
 
     worker_thread = threading.Thread(

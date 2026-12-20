@@ -82,6 +82,7 @@ class LivePreviewFrame(wx.Frame):
         cancel_callback,
         done_callback,
         veil_callback,
+        settings,
     ):
         self.initial_width = 380 if not debug_mode else 460
         self.initial_height = 800
@@ -103,7 +104,7 @@ class LivePreviewFrame(wx.Frame):
         self._carriage_failed = False
         self._shown_status = None
         self._tolerance = 20
-        self._keep_static_sides = False
+        self._keep_static_sides = settings.ReadBool("keep_static_sides", False)
         self._window_rect = (0, 0, 0, 0)
 
         style = wx.STAY_ON_TOP | wx.FRAME_TOOL_WINDOW | wx.BORDER_NONE
@@ -115,6 +116,7 @@ class LivePreviewFrame(wx.Frame):
         self.cancel_callback = cancel_callback
         self.done_callback = done_callback
         self.veil_callback = veil_callback
+        self.settings = settings
 
         self.panel = wx.Panel(self)
         self.panel.SetBackgroundColour(HOUSING)
@@ -161,9 +163,12 @@ class LivePreviewFrame(wx.Frame):
 
         self.options_menu = wx.Menu()
         self.veil_item = self.options_menu.AppendCheckItem(wx.ID_ANY, "Dim outside the capture area")
-        self.veil_item.Check(True)
+        dim = settings.ReadBool("dim_outside", True)
+        self.veil_item.Check(dim)
+        self.veil_callback(dim)
         self.Bind(wx.EVT_MENU, self._on_veil_toggled, self.veil_item)
         self.static_sides_item = self.options_menu.AppendCheckItem(wx.ID_ANY, "Keep side panels that don't scroll")
+        self.static_sides_item.Check(self._keep_static_sides)
         self.Bind(wx.EVT_MENU, self._on_static_sides_toggled, self.static_sides_item)
 
         if self.debug_mode:
@@ -384,6 +389,8 @@ class LivePreviewFrame(wx.Frame):
 
     def _on_static_sides_toggled(self, event):
         self._keep_static_sides = event.IsChecked()
+        self.settings.WriteBool("keep_static_sides", self._keep_static_sides)
+        self.settings.Flush()
 
     def get_keep_static_sides(self):
         # Read from the capture thread, so it returns a plain bool rather than querying a widget
@@ -391,6 +398,8 @@ class LivePreviewFrame(wx.Frame):
 
     def _on_veil_toggled(self, event):
         self.veil_callback(event.IsChecked())
+        self.settings.WriteBool("dim_outside", event.IsChecked())
+        self.settings.Flush()
         self.Raise()
 
     def update_status(self, status_info):
