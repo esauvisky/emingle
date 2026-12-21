@@ -2,6 +2,10 @@
 
 Automatically stitches screenshots as you scroll. Because manually taking 47 screenshots and aligning them in GIMP is apparently how some people spend their weekends.
 
+## iPhone screen recordings
+
+This fork can also stitch an iPhone screen recording on a Linux machine. See [iphone/GUIDE.md](iphone/GUIDE.md).
+
 ## Demo
 
 https://github.com/user-attachments/assets/69c1abde-df27-4701-afae-4cd211f66bd1
