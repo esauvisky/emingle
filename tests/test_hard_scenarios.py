@@ -378,6 +378,101 @@ def test_page_margins_are_not_mistaken_for_side_panels():
     assert_same(stitched, page[: 1200 + VH])
 
 
+def test_wide_blank_right_side_keeps_only_the_chat_padding():
+    page = np.full((1800, W, 3), 14, dtype=np.uint8)
+    page[:, 16:250] = text_page(1800, seed=25, width=234)
+    page[400:520, 360:400] = 15
+    page[800:802] = 90
+    frames = views(page, glide(1200, 0, step=30))
+
+    stitched, _ = stitch(frames)
+    assert_same(stitched, page[: 1200 + VH, :266])
+    full, _ = stitch(frames, keep_static_sides=True)
+    assert_same(full, page[: 1200 + VH])
+
+
+def test_changing_header_and_footer_are_cropped_to_the_body_in_both_directions():
+    page = np.full((1800, W, 3), 14, dtype=np.uint8)
+    page[:, 16:250] = text_page(1800, seed=30, width=234)
+    for path in (glide(0, 1200, step=100), glide(1200, 0, step=100)):
+        frames = views(page, path)
+        for i, frame in enumerate(frames):
+            frame[:42] = 65
+            frame[6:30, 380:456] = 100 + (i % 2) * 120
+            frame[-38:] = 55
+            frame[-32:-8, 380:456] = 100 + (i % 2) * 120
+
+        stitched, _ = stitch(frames)
+        expected = page[: 1200 + VH, :266].copy()
+        expected[:42] = 65
+        expected[-38:] = 55
+        assert_same(stitched, expected)
+
+
+def test_isolated_edge_toolbar_does_not_keep_a_wide_blank_gutter():
+    page = np.full((1800, W, 3), 14, dtype=np.uint8)
+    page[:, 16:230] = text_page(1800, seed=31, width=214)
+    page[400:440, 340:] = 55
+    page[410:430, 360:390] = 180
+    page[410:430, 430:460] = 180
+
+    stitched, _ = stitch(views(page, glide(0, 1200, step=100)))
+    assert_same(stitched, page[: 1200 + VH, :246])
+
+
+def test_short_full_width_message_is_not_an_edge_toolbar():
+    page = np.full((1800, W, 3), 14, dtype=np.uint8)
+    page[:, 16:250] = text_page(1800, seed=32, width=234)
+    page[45:70, 16:450] = 180
+
+    stitched, _ = stitch(views(page, glide(0, 1200, step=30)))
+    assert_same(stitched, page[: 1200 + VH])
+
+
+def test_repainted_overlay_does_not_keep_the_blank_right_side():
+    page = np.full((1800, W, 3), 14, dtype=np.uint8)
+    page[:, 16:250] = text_page(1800, seed=27, width=234)
+    frames = views(page, glide(1200, 0, step=100))
+    frames[1][50:80, 400:430] = 180
+
+    stitched, _ = stitch(frames)
+    assert_same(stitched, page[: 1200 + VH, :266])
+
+
+def test_moving_scrollbar_does_not_keep_the_blank_right_side():
+    page = np.full((1800, W, 3), 14, dtype=np.uint8)
+    page[:, 16:250] = text_page(1800, seed=29, width=234)
+    frames = views(page, glide(0, 1200, step=100))
+    for i, frame in enumerate(frames):
+        frame[20 * i : 20 * i + 80, -6:-2] = 80
+
+    stitched, _ = stitch(frames)
+    assert_same(stitched, page[: 1200 + VH, :266])
+
+
+def test_undo_restores_the_crop_after_a_wider_message():
+    page = np.full((1200, W, 3), 14, dtype=np.uint8)
+    page[:, 16:250] = text_page(1200, seed=28, width=234)
+    page[950:980, 300:450] = 180
+    stitcher = StreamingStitcher(page[:VH])
+    for offset in range(100, 601, 100):
+        stitcher.process_frame(page[offset : offset + VH])
+
+    assert stitcher.width == W
+    assert stitcher.undo()
+    assert stitcher.snapshot().width == 266
+    assert_same(np.array(stitcher.to_image()), page[: 500 + VH, :266])
+
+
+def test_wide_blank_right_side_preserves_a_single_wider_message():
+    page = np.full((1800, W, 3), 14, dtype=np.uint8)
+    page[:, 16:250] = text_page(1800, seed=26, width=234)
+    page[45:70, 300:450] = 180
+
+    stitched, _ = stitch(views(page, glide(0, 1200, step=30)))
+    assert_same(stitched, page[: 1200 + VH])
+
+
 def test_chat_window_scrolled_up_through_its_history():
     rng = np.random.default_rng(22)
     page = text_page(2200, seed=22, x0=136)

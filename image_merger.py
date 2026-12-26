@@ -338,6 +338,9 @@ class StreamingStitcher:
         self._static_votes = np.zeros(self._frame_width, dtype=np.int32)
         # Columns [left, right) that scroll; what lies outside is side panels showing content that never moves
         self._scrolling_columns = (0, self._frame_width)
+        self._left_margin = 0
+        self._strip_edges = {}
+        self._content_right = self._frame_width
         self._side_padding = (0, 0)
         self._side_fill = (0, 0, 0)
         self._moves_noted = 0
@@ -365,13 +368,60 @@ class StreamingStitcher:
         self.merge_count = 0
         self.lost = False
 
+    def _update_right_edge(self, strips):
+        left, right = self._scrolling_columns
+        # A moving scrollbar can be separated from the page by an otherwise empty gutter.
+        if right == self._frame_width:
+            right -= min(SIDE_PADDING, right // 50)
+        edges = {}
+        offset = 0
+        body_end = self.height - self._bottom_static
+        for strip in strips:
+            first = max(0, self._top_static - offset)
+            last = min(len(strip), body_end - offset)
+            offset += len(strip)
+            if first >= last:
+                continue
+            key = (id(strip), first, last, right)
+            if key not in self._strip_edges:
+                pixels = strip[first:last, :right].astype(np.int16)
+                edges[key] = np.count_nonzero(_gap(pixels, pixels[:, -1:]) > 1, axis=0)
+            else:
+                edges[key] = self._strip_edges[key]
+        self._strip_edges = edges
+        counts = sum(edges.values())
+        detail = np.flatnonzero(counts)
+        self._content_right = int(detail[-1]) + 1 if detail.size else 0
+
+        # A short toolbar touching the right edge makes the whole gutter differ from the
+        # reference pixel on the same few rows. Its controls are separated by toolbar background.
+        frequent = np.flatnonzero(counts > (body_end - self._top_static) * 0.05)
+        if not frequent.size:
+            return
+        end = int(frequent[-1]) + 1
+        tail = counts[end : self._content_right]
+        gutter_width = (right - left) // 5
+        if np.any(np.diff(tail[gutter_width:]) > 0) and np.all(tail[:gutter_width] == tail.max()):
+            self._content_right = end
+
     @property
     def _columns(self):
-        return (0, self._frame_width) if self.keep_static_sides else self._scrolling_columns
+        if self.keep_static_sides:
+            return 0, self._frame_width
+        left, right = self._scrolling_columns
+        # Keep normal and balanced page margins. Only trim a large excess on the right.
+        excess = right - self._content_right - self._left_margin
+        if self.merge_count and self._content_right > left and excess >= (right - left) / 4:
+            right = min(right, self._content_right + SIDE_PADDING)
+        return left, right
 
     @property
     def _padding(self):
-        return (0, 0) if self.keep_static_sides else self._side_padding
+        if self.keep_static_sides:
+            return 0, 0
+        if self._columns[1] < self._scrolling_columns[1]:
+            return self._side_padding[0], 0
+        return self._side_padding
 
     @property
     def width(self):
@@ -398,6 +448,12 @@ class StreamingStitcher:
         # Strip arrays are never mutated in place, so a shallow list copy is exact and O(num_strips) bytes
         self._checkpoints.append((
             list(self._strips),
+            self._strip_edges,
+            self._content_right,
+            self._scrolling_columns,
+            self._left_margin,
+            self._side_padding,
+            self._side_fill,
             self._top,
             self._bottom,
             self._top_static,
@@ -425,9 +481,11 @@ class StreamingStitcher:
             if strip_end > end:
                 below.append(strip if offset >= end else strip[end - offset :].copy())
             offset = strip_end
-        self._strips = above + [rows] + below
+        strips = above + [rows] + below
         self._top = min(self._top, y)
         self._bottom = max(self._bottom, end)
+        self._update_right_edge(strips)
+        self._strips = strips
 
     def _note_columns(self, prev, curr, result):
         """Learn from one tracked move which columns scroll and which hold content that stays put."""
@@ -473,6 +531,7 @@ class StreamingStitcher:
             while right < self._frame_width and blank[right] and like_page[right]:
                 right += 1
         self._scrolling_columns = (int(left), int(right))
+        self._left_margin = int(scrolling[0] - left)
         # Content cut right at a panel would touch the image edge: a cut side gets blank columns in the page's
         # colour, up to SIDE_PADDING counting the margin the page kept by itself
         self._side_padding = (
@@ -492,6 +551,9 @@ class StreamingStitcher:
             self._save_checkpoint()
         if result["dy"] != 0:
             self._bars = (result["static_top"], result["static_bottom"])
+            # The first move also identifies the bar on the edge that retains the initial frame.
+            if self.merge_count == 0:
+                self._top_static, self._bottom_static = self._bars
             self._note_columns(self._ref_frame, frame, result)
 
         # The frame's page rows lie between its bars and are printed clear of the bars at the canvas edges. Where
@@ -586,6 +648,12 @@ class StreamingStitcher:
             return False
         (
             self._strips,
+            self._strip_edges,
+            self._content_right,
+            self._scrolling_columns,
+            self._left_margin,
+            self._side_padding,
+            self._side_fill,
             self._top,
             self._bottom,
             self._top_static,
